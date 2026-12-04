@@ -37,12 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.induztek.ui.components.CampoContrasena
 import com.example.induztek.ui.theme.InduztekTheme
 import com.example.induztek.viewmodel.IngresoViewModel
 
@@ -61,7 +61,7 @@ fun IngresoScreen(
     }
 
     val permisoRedLocal = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
+        contract = ActivityResultContracts.RequestPermission(),
     ) { concedido ->
         if (concedido) {
             errorPermiso = null
@@ -109,30 +109,23 @@ fun IngresoScreen(
                     viewModel.onCorreoCambia(it)
                 },
                 label = {
-                    Text("Correo electrónico")
+                    Text(text = "Correo electrónico")
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email
+                    keyboardType = KeyboardType.Email,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
+            CampoContrasena(
                 value = uiState.contrasena,
                 onValueChange = {
                     viewModel.onContrasenaCambia(it)
                 },
-                label = {
-                    Text("Contraseña")
-                },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password
-                ),
+                label = "Contraseña",
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -180,12 +173,12 @@ fun IngresoScreen(
                         Build.VERSION.SDK_INT >= 37 &&
                                 ContextCompat.checkSelfPermission(
                                     context,
-                                    Manifest.permission.ACCESS_LOCAL_NETWORK
+                                    Manifest.permission.ACCESS_LOCAL_NETWORK,
                                 ) != PackageManager.PERMISSION_GRANTED
 
                     if (necesitaPermiso) {
                         permisoRedLocal.launch(
-                            Manifest.permission.ACCESS_LOCAL_NETWORK
+                            Manifest.permission.ACCESS_LOCAL_NETWORK,
                         )
                     } else {
                         viewModel.iniciarSesion(onIngresoExitoso)

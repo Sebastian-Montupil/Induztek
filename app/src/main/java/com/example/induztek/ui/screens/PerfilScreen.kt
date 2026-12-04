@@ -32,10 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.induztek.ui.components.CampoContrasena
 import com.example.induztek.viewmodel.PerfilViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,8 +48,17 @@ fun PerfilScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(uiState.mensajeError, uiState.mensajeExito, uiState.mensajeErrorContrasena, uiState.mensajeExitoContrasena) {
-        val mensaje = uiState.mensajeError ?: uiState.mensajeExito ?: uiState.mensajeErrorContrasena ?: uiState.mensajeExitoContrasena
+    LaunchedEffect(
+        uiState.mensajeError,
+        uiState.mensajeExito,
+        uiState.mensajeErrorContrasena,
+        uiState.mensajeExitoContrasena,
+    ) {
+        val mensaje = uiState.mensajeError
+            ?: uiState.mensajeExito
+            ?: uiState.mensajeErrorContrasena
+            ?: uiState.mensajeExitoContrasena
+
         if (mensaje != null) {
             snackbarHostState.showSnackbar(mensaje)
             viewModel.limpiarMensajes()
@@ -58,7 +67,9 @@ fun PerfilScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState)
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -96,8 +107,12 @@ fun PerfilScreen(
 
             OutlinedTextField(
                 value = uiState.nombre,
-                onValueChange = { viewModel.onNombreCambia(it) },
-                label = { Text("Nombre completo") },
+                onValueChange = {
+                    viewModel.onNombreCambia(it)
+                },
+                label = {
+                    Text(text = "Nombre completo")
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -106,8 +121,12 @@ fun PerfilScreen(
 
             OutlinedTextField(
                 value = uiState.correo,
-                onValueChange = { viewModel.onCorreoCambia(it) },
-                label = { Text("Correo electrónico") },
+                onValueChange = {
+                    viewModel.onCorreoCambia(it)
+                },
+                label = {
+                    Text(text = "Correo electrónico")
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -116,8 +135,12 @@ fun PerfilScreen(
 
             OutlinedTextField(
                 value = uiState.ciudad,
-                onValueChange = { viewModel.onCiudadCambia(it) },
-                label = { Text("Ciudad") },
+                onValueChange = {
+                    viewModel.onCiudadCambia(it)
+                },
+                label = {
+                    Text(text = "Ciudad")
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -128,7 +151,9 @@ fun PerfilScreen(
                 value = uiState.rol,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Rol") },
+                label = {
+                    Text(text = "Rol")
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -136,7 +161,9 @@ fun PerfilScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = { viewModel.actualizarPerfil() },
+                onClick = {
+                    viewModel.actualizarPerfil()
+                },
                 enabled = !uiState.cargando,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -168,41 +195,43 @@ fun PerfilScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
+            CampoContrasena(
                 value = uiState.contrasenaActual,
-                onValueChange = { viewModel.onContrasenaActualCambia(it) },
-                label = { Text("Contraseña actual") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                onValueChange = {
+                    viewModel.onContrasenaActualCambia(it)
+                },
+                label = "Contraseña actual",
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedTextField(
+            CampoContrasena(
                 value = uiState.contrasenaNueva,
-                onValueChange = { viewModel.onContrasenaNuevaCambia(it) },
-                label = { Text("Nueva contraseña (mín. 6 caracteres)") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                onValueChange = {
+                    viewModel.onContrasenaNuevaCambia(it)
+                },
+                label = "Nueva contraseña (mín. 6 caracteres)",
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedTextField(
+            CampoContrasena(
                 value = uiState.confirmarContrasena,
-                onValueChange = { viewModel.onConfirmarContrasenaCambia(it) },
-                label = { Text("Confirmar nueva contraseña") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                onValueChange = {
+                    viewModel.onConfirmarContrasenaCambia(it)
+                },
+                label = "Confirmar nueva contraseña",
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = { viewModel.cambiarContrasena() },
+                onClick = {
+                    viewModel.cambiarContrasena()
+                },
                 enabled = !uiState.guardandoContrasena,
                 modifier = Modifier.fillMaxWidth(),
             ) {
