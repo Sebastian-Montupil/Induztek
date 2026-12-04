@@ -1,8 +1,11 @@
 package com.example.induztek.ui.components
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +26,8 @@ fun CampoContrasena(
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
+    error: String? = null,
+    enabled: Boolean = true,
 ) {
     var mostrarContrasena by remember {
         mutableStateOf(false)
@@ -34,7 +39,27 @@ fun CampoContrasena(
         label = {
             Text(text = label)
         },
+        enabled = enabled,
         singleLine = true,
+        isError = error != null,
+        supportingText = if (error != null) {
+            {
+                Text(text = error)
+            }
+        } else {
+            null
+        },
+        leadingIcon = if (error != null) {
+            {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+        } else {
+            null
+        },
         visualTransformation = if (mostrarContrasena) {
             VisualTransformation.None
         } else {
@@ -48,6 +73,7 @@ fun CampoContrasena(
                 onClick = {
                     mostrarContrasena = !mostrarContrasena
                 },
+                enabled = enabled,
             ) {
                 Icon(
                     painter = painterResource(

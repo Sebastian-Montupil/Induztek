@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -90,6 +92,7 @@ fun IngresoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -111,7 +114,27 @@ fun IngresoScreen(
                 label = {
                     Text(text = "Correo electrónico")
                 },
+                enabled = !uiState.cargando,
                 singleLine = true,
+                isError = uiState.errorCorreo != null,
+                supportingText = if (uiState.errorCorreo != null) {
+                    {
+                        Text(text = uiState.errorCorreo.orEmpty())
+                    }
+                } else {
+                    null
+                },
+                trailingIcon = if (uiState.errorCorreo != null) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                } else {
+                    null
+                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
                 ),
@@ -126,6 +149,8 @@ fun IngresoScreen(
                     viewModel.onContrasenaCambia(it)
                 },
                 label = "Contraseña",
+                error = uiState.errorContrasena,
+                enabled = !uiState.cargando,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -140,7 +165,11 @@ fun IngresoScreen(
                 )
             }
 
-            if (uiState.errorIngreso != null) {
+            if (
+                uiState.errorIngreso != null &&
+                uiState.errorCorreo == null &&
+                uiState.errorContrasena == null
+            ) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
@@ -169,19 +198,21 @@ fun IngresoScreen(
                 onClick = {
                     errorPermiso = null
 
-                    val necesitaPermiso =
-                        Build.VERSION.SDK_INT >= 37 &&
-                                ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.ACCESS_LOCAL_NETWORK,
-                                ) != PackageManager.PERMISSION_GRANTED
+                    if (viewModel.validarFormulario()) {
+                        val necesitaPermiso =
+                            Build.VERSION.SDK_INT >= 37 &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_LOCAL_NETWORK,
+                                    ) != PackageManager.PERMISSION_GRANTED
 
-                    if (necesitaPermiso) {
-                        permisoRedLocal.launch(
-                            Manifest.permission.ACCESS_LOCAL_NETWORK,
-                        )
-                    } else {
-                        viewModel.iniciarSesion(onIngresoExitoso)
+                        if (necesitaPermiso) {
+                            permisoRedLocal.launch(
+                                Manifest.permission.ACCESS_LOCAL_NETWORK,
+                            )
+                        } else {
+                            viewModel.iniciarSesion(onIngresoExitoso)
+                        }
                     }
                 },
                 enabled = !uiState.cargando,

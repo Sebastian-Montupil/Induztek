@@ -5,4 +5,6 @@ data class IngresoUiState(
     val contrasena: String = "",
     val cargando: Boolean = false,
     val errorIngreso: String? = null,
+    val errorCorreo: String? = null,
+    val errorContrasena: String? = null,
 )

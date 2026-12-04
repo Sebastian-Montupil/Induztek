@@ -3,6 +3,7 @@ package com.example.induztek.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.induztek.data.repository.SesionRepository
+import com.example.induztek.domain.validation.ValidadorIngreso
 import com.example.induztek.model.IngresoUiState
 import com.example.induztek.model.Rol
 import com.example.induztek.model.Usuario
@@ -19,22 +20,69 @@ import retrofit2.HttpException
 import java.io.IOException
 
 class IngresoViewModel(
-    private val usuarioApi: UsuarioApi = RetrofitClient.crearServicio(UsuarioApi::class.java),
+    private val usuarioApi: UsuarioApi =
+        RetrofitClient.crearServicio(UsuarioApi::class.java),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(IngresoUiState())
+
     val uiState: StateFlow<IngresoUiState> = _uiState.asStateFlow()
 
     fun onCorreoCambia(correo: String) {
-        _uiState.update { it.copy(correo = correo, errorIngreso = null) }
+        _uiState.update {
+            it.copy(
+                correo = correo,
+                errorCorreo = null,
+                errorIngreso = null,
+            )
+        }
     }
 
     fun onContrasenaCambia(contrasena: String) {
-        _uiState.update { it.copy(contrasena = contrasena, errorIngreso = null) }
+        _uiState.update {
+            it.copy(
+                contrasena = contrasena,
+                errorContrasena = null,
+                errorIngreso = null,
+            )
+        }
+    }
+
+    fun validarFormulario(): Boolean {
+        val estado = _uiState.value
+
+        if (estado.cargando) {
+            return false
+        }
+
+        val errorCorreo =
+            ValidadorIngreso.validarCorreo(estado.correo)
+
+        val errorContrasena =
+            ValidadorIngreso.validarContrasena(estado.contrasena)
+
+        val formularioValido =
+            errorCorreo == null && errorContrasena == null
+
+        _uiState.update {
+            it.copy(
+                errorCorreo = errorCorreo,
+                errorContrasena = errorContrasena,
+                errorIngreso = if (formularioValido) {
+                    null
+                } else {
+                    "Revisa los campos marcados."
+                },
+            )
+        }
+
+        return formularioValido
     }
 
     private fun parseRol(rolNombre: String?): Rol {
-        val normalized = rolNombre?.uppercase()?.replace(" ", "_") ?: ""
+        val normalized =
+            rolNombre?.uppercase()?.replace(" ", "_") ?: ""
+
         return when {
             normalized.contains("JEFE") -> Rol.JEFE_TECNICO
             normalized.contains("INGENIERO") -> Rol.INGENIERO
@@ -44,23 +92,22 @@ class IngresoViewModel(
     }
 
     fun iniciarSesion(onExito: () -> Unit) {
-        val currentState = _uiState.value
-        if (currentState.cargando) {
+        if (!validarFormulario()) {
             return
         }
 
-        val correo = currentState.correo.trim()
-        val contrasena = currentState.contrasena
-
-        if (correo.isEmpty() || contrasena.isEmpty()) {
-            _uiState.update {
-                it.copy(errorIngreso = "Por favor ingrese correo y contraseña.")
-            }
-            return
-        }
+        val estado = _uiState.value
+        val correo = estado.correo.trim()
+        val contrasena = estado.contrasena
 
         _uiState.update {
-            it.copy(cargando = true, errorIngreso = null)
+            it.copy(
+                correo = correo,
+                cargando = true,
+                errorIngreso = null,
+                errorCorreo = null,
+                errorContrasena = null,
+            )
         }
 
         SesionManager.guardarCredenciales(correo, contrasena)
@@ -68,6 +115,7 @@ class IngresoViewModel(
         viewModelScope.launch {
             try {
                 val dto = usuarioApi.obtenerPerfilMe()
+
                 val usuario = Usuario(
                     id = dto.id?.toString() ?: "0",
                     nombreCompleto = dto.nombre ?: "Usuario",
@@ -80,33 +128,56 @@ class IngresoViewModel(
                 )
 
                 SesionRepository.establecerUsuario(usuario)
+
                 _uiState.update {
-                    it.copy(cargando = false, errorIngreso = null)
+                    it.copy(
+                        cargando = false,
+                        errorIngreso = null,
+                    )
                 }
+
                 onExito()
             } catch (e: CancellationException) {
                 SesionManager.cerrarSesion()
+
+                _uiState.update {
+                    it.copy(cargando = false)
+                }
+
                 throw e
             } catch (e: HttpException) {
                 SesionManager.cerrarSesion()
+
                 val mensaje = when (e.code()) {
                     401 -> "Correo o contraseña incorrectos."
                     403 -> "No tienes permiso para realizar esta acción."
                     500 -> "Ocurrió un problema en el servidor."
                     else -> "Error de autenticación (${e.code()})."
                 }
+
                 _uiState.update {
-                    it.copy(cargando = false, errorIngreso = mensaje)
+                    it.copy(
+                        cargando = false,
+                        errorIngreso = mensaje,
+                    )
                 }
             } catch (e: IOException) {
                 SesionManager.cerrarSesion()
+
                 _uiState.update {
-                    it.copy(cargando = false, errorIngreso = "No se pudo conectar con el servidor.")
+                    it.copy(
+                        cargando = false,
+                        errorIngreso = "No se pudo conectar con el servidor.",
+                    )
                 }
             } catch (e: Exception) {
                 SesionManager.cerrarSesion()
+
                 _uiState.update {
-                    it.copy(cargando = false, errorIngreso = "Error inesperado: ${e.localizedMessage ?: "Desconocido"}")
+                    it.copy(
+                        cargando = false,
+                        errorIngreso = "Ocurrió un error inesperado. Intenta nuevamente.",
+                    )
                 }
             }
         }
