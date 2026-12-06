@@ -12,6 +12,7 @@ import com.example.induztek.ui.screens.IngresoScreen
 import com.example.induztek.ui.screens.InicioScreen
 import com.example.induztek.ui.screens.NuevaVisitaScreen
 import com.example.induztek.ui.screens.PerfilScreen
+import com.example.induztek.ui.screens.RecuperarContrasenaScreen
 import com.example.induztek.ui.screens.RegistroEquipoScreen
 import com.example.induztek.ui.screens.VisitasScreen
 
@@ -23,6 +24,7 @@ object Screen {
     const val EQUIPOS = "equipos"
     const val REGISTRO_EQUIPO = "registro_equipo"
     const val PERFIL = "perfil"
+    const val RECUPERAR_CONTRASENA = "recuperar_contrasena"
 }
 
 @Composable
@@ -44,6 +46,9 @@ fun AppNavigation(
                         }
                         launchSingleTop = true
                     }
+                },
+                onNavigateToRecuperar = {
+                    navController.navigate(Screen.RECUPERAR_CONTRASENA)
                 }
             )
         }
@@ -105,6 +110,13 @@ fun AppNavigation(
         }
         composable(Screen.PERFIL) {
             PerfilScreen(
+                onBackClick = {
+                    navController.popBackStack()
+                }
+            )
+        }
+        composable(Screen.RECUPERAR_CONTRASENA) {
+            RecuperarContrasenaScreen(
                 onBackClick = {
                     navController.popBackStack()
                 }

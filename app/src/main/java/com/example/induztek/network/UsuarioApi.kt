@@ -1,7 +1,9 @@
 package com.example.induztek.network
 
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
@@ -20,4 +22,14 @@ interface UsuarioApi {
         @Path("id") id: Long,
         @Body request: CambiarContrasenaDto,
     )
+
+    @POST("api/usuarios/recuperar-contrasena")
+    suspend fun recuperarContrasena(
+        @Body request: RecuperarRequestDto,
+    ): Response<Void>
+
+    @POST("api/usuarios/restablecer-contrasena")
+    suspend fun restablecerContrasena(
+        @Body request: RestablecerRequestDto,
+    ): Response<Void>
 }

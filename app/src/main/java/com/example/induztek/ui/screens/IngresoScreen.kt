@@ -1,8 +1,5 @@
 package com.example.induztek.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -28,9 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,24 +52,27 @@ import com.example.induztek.viewmodel.IngresoViewModel
 fun IngresoScreen(
     onIngresoExitoso: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToRecuperar: () -> Unit = {},
     viewModel: IngresoViewModel = viewModel(),
 ) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var mostrarAvisoPermiso by remember { mutableStateOf(value = false) }
 
-    var errorPermiso by remember {
-        mutableStateOf<String?>(null)
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            mostrarAvisoPermiso = true
+        }
     }
 
-    val permisoRedLocal = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { concedido ->
-        if (concedido) {
-            errorPermiso = null
-            viewModel.iniciarSesion(onIngresoExitoso)
-        } else {
-            errorPermiso =
-                "Debes permitir el acceso a la red local para conectarte al servidor."
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 37) {
+            val permiso = "android.permission.ACCESS_LOCAL_NETWORK"
+            if (ContextCompat.checkSelfPermission(context, permiso) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                permissionLauncher.launch(permiso)
+            }
         }
     }
 
@@ -108,36 +110,16 @@ fun IngresoScreen(
 
             OutlinedTextField(
                 value = uiState.correo,
-                onValueChange = {
-                    viewModel.onCorreoCambia(it)
-                },
-                label = {
-                    Text(text = "Correo electrónico")
-                },
-                enabled = !uiState.cargando,
+                onValueChange = { viewModel.onCorreoCambia(it) },
+                label = { Text("Correo electrónico") },
                 singleLine = true,
                 isError = uiState.errorCorreo != null,
                 supportingText = if (uiState.errorCorreo != null) {
-                    {
-                        Text(text = uiState.errorCorreo.orEmpty())
-                    }
+                    { Text(text = uiState.errorCorreo ?: "") }
                 } else {
                     null
                 },
-                trailingIcon = if (uiState.errorCorreo != null) {
-                    {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                } else {
-                    null
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                ),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -145,33 +127,34 @@ fun IngresoScreen(
 
             CampoContrasena(
                 value = uiState.contrasena,
-                onValueChange = {
-                    viewModel.onContrasenaCambia(it)
-                },
+                onValueChange = { viewModel.onContrasenaCambia(it) },
                 label = "Contraseña",
                 error = uiState.errorContrasena,
-                enabled = !uiState.cargando,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (errorPermiso != null) {
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                TextButton(onClick = onNavigateToRecuperar) {
+                    Text(text = "¿Olvidaste tu contraseña?")
+                }
+            }
+
+            if (mostrarAvisoPermiso) {
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = errorPermiso.orEmpty(),
+                    text = "Aviso: Se requiere acceso a la red local para conectar con el servidor.",
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
 
-            if (
-                uiState.errorIngreso != null &&
-                uiState.errorCorreo == null &&
-                uiState.errorContrasena == null
-            ) {
+            if (uiState.errorIngreso != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
@@ -181,11 +164,9 @@ fun IngresoScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                     )
-
                     Spacer(modifier = Modifier.width(8.dp))
-
                     Text(
-                        text = uiState.errorIngreso.orEmpty(),
+                        text = uiState.errorIngreso ?: "",
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -196,23 +177,8 @@ fun IngresoScreen(
 
             Button(
                 onClick = {
-                    errorPermiso = null
-
                     if (viewModel.validarFormulario()) {
-                        val necesitaPermiso =
-                            Build.VERSION.SDK_INT >= 37 &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.ACCESS_LOCAL_NETWORK,
-                                    ) != PackageManager.PERMISSION_GRANTED
-
-                        if (necesitaPermiso) {
-                            permisoRedLocal.launch(
-                                Manifest.permission.ACCESS_LOCAL_NETWORK,
-                            )
-                        } else {
-                            viewModel.iniciarSesion(onIngresoExitoso)
-                        }
+                        viewModel.iniciarSesion(onIngresoExitoso)
                     }
                 },
                 enabled = !uiState.cargando,

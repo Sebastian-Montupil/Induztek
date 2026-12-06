@@ -4,6 +4,8 @@ import com.example.induztek.data.repository.SesionRepository
 import com.example.induztek.model.Rol
 import com.example.induztek.model.Usuario
 import com.example.induztek.network.CambiarContrasenaDto
+import com.example.induztek.network.RecuperarRequestDto
+import com.example.induztek.network.RestablecerRequestDto
 import com.example.induztek.network.UsuarioApi
 import com.example.induztek.network.UsuarioResponseDto
 import com.example.induztek.network.UsuarioUpdateDto
@@ -72,6 +74,14 @@ class PerfilViewModelTest {
             if (shouldThrowGeneric) {
                 throw RuntimeException("Error genérico")
             }
+        }
+
+        override suspend fun recuperarContrasena(request: RecuperarRequestDto): Response<Void> {
+            return Response.success(null)
+        }
+
+        override suspend fun restablecerContrasena(request: RestablecerRequestDto): Response<Void> {
+            return Response.success(null)
         }
     }
 
