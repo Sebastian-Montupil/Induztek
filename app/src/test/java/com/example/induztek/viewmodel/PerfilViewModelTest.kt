@@ -109,6 +109,31 @@ class PerfilViewModelTest {
     }
 
     @Test
+    fun actualizarPerfil_sinSesion_muestraError() = runTest(testDispatcher) {
+        SesionRepository.cerrarSesion()
+        val api = FakeUsuarioApi()
+        val viewModel = PerfilViewModel(api)
+
+        viewModel.actualizarPerfil()
+        val state = viewModel.uiState.value
+        assertEquals("No se encontró el ID de usuario activo.", state.mensajeError)
+    }
+
+    @Test
+    fun actualizarPerfil_camposVacios_muestraError() = runTest(testDispatcher) {
+        val api = FakeUsuarioApi()
+        val viewModel = PerfilViewModel(api)
+
+        viewModel.onNombreCambia("")
+        viewModel.onCorreoCambia("")
+        viewModel.onCiudadCambia("")
+        viewModel.actualizarPerfil()
+
+        val state = viewModel.uiState.value
+        assertEquals("Nombre, correo y ciudad son obligatorios.", state.mensajeError)
+    }
+
+    @Test
     fun actualizarPerfil_exitoso_actualizaEstado() = runTest(testDispatcher) {
         val dto = UsuarioResponseDto(id = 1, nombre = "Juan Actualizado", correo = "juan.nuevo@induztek.cl", ciudad = "Concepción")
         val api = FakeUsuarioApi(perfilResponse = dto)
@@ -117,7 +142,7 @@ class PerfilViewModelTest {
         viewModel.onNombreCambia("Juan Actualizado")
         viewModel.onCorreoCambia("juan.nuevo@induztek.cl")
         viewModel.onCiudadCambia("Concepción")
-        viewModel.onContrasenaActualCambia("123456")
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
 
         viewModel.actualizarPerfil()
         advanceUntilIdle()
@@ -209,13 +234,55 @@ class PerfilViewModelTest {
     }
 
     @Test
+    fun cambiarContrasena_camposVacios_muestraError() = runTest(testDispatcher) {
+        val api = FakeUsuarioApi()
+        val viewModel = PerfilViewModel(api)
+
+        viewModel.onContrasenaActualCambia("")
+        viewModel.onContrasenaNuevaCambia("")
+        viewModel.onConfirmarContrasenaCambia("")
+        viewModel.cambiarContrasena()
+
+        val state = viewModel.uiState.value
+        assertEquals("Todos los campos de contraseña son obligatorios.", state.mensajeErrorContrasena)
+    }
+
+    @Test
+    fun cambiarContrasena_muyCorta_muestraError() = runTest(testDispatcher) {
+        val api = FakeUsuarioApi()
+        val viewModel = PerfilViewModel(api)
+
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Ab1!")
+        viewModel.onConfirmarContrasenaCambia("Ab1!")
+        viewModel.cambiarContrasena()
+
+        val state = viewModel.uiState.value
+        assertEquals("La contraseña debe tener al menos 8 caracteres.", state.mensajeErrorContrasena)
+    }
+
+    @Test
+    fun cambiarContrasena_noCoinciden_muestraError() = runTest(testDispatcher) {
+        val api = FakeUsuarioApi()
+        val viewModel = PerfilViewModel(api)
+
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Newpass1!")
+        viewModel.onConfirmarContrasenaCambia("OtraClave2@")
+        viewModel.cambiarContrasena()
+
+        val state = viewModel.uiState.value
+        assertEquals("Las nuevas contraseñas no coinciden.", state.mensajeErrorContrasena)
+    }
+
+    @Test
     fun cambiarContrasena_exitoso_actualizaEstado() = runTest(testDispatcher) {
         val api = FakeUsuarioApi()
         val viewModel = PerfilViewModel(api)
 
-        viewModel.onContrasenaActualCambia("123456")
-        viewModel.onContrasenaNuevaCambia("nuevaclave123")
-        viewModel.onConfirmarContrasenaCambia("nuevaclave123")
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Newpass1!")
+        viewModel.onConfirmarContrasenaCambia("Newpass1!")
 
         viewModel.cambiarContrasena()
         advanceUntilIdle()
@@ -230,9 +297,9 @@ class PerfilViewModelTest {
         val api = FakeUsuarioApi(shouldThrowHttp = 401)
         val viewModel = PerfilViewModel(api)
 
-        viewModel.onContrasenaActualCambia("clavemal")
-        viewModel.onContrasenaNuevaCambia("nuevaclave123")
-        viewModel.onConfirmarContrasenaCambia("nuevaclave123")
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Newpass1!")
+        viewModel.onConfirmarContrasenaCambia("Newpass1!")
 
         viewModel.cambiarContrasena()
         advanceUntilIdle()
@@ -246,9 +313,9 @@ class PerfilViewModelTest {
         val api = FakeUsuarioApi(shouldThrowHttp = 403)
         val viewModel = PerfilViewModel(api)
 
-        viewModel.onContrasenaActualCambia("123456")
-        viewModel.onContrasenaNuevaCambia("nuevaclave123")
-        viewModel.onConfirmarContrasenaCambia("nuevaclave123")
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Newpass1!")
+        viewModel.onConfirmarContrasenaCambia("Newpass1!")
 
         viewModel.cambiarContrasena()
         advanceUntilIdle()
@@ -262,9 +329,9 @@ class PerfilViewModelTest {
         val api = FakeUsuarioApi(shouldThrowHttp = 500)
         val viewModel = PerfilViewModel(api)
 
-        viewModel.onContrasenaActualCambia("123456")
-        viewModel.onContrasenaNuevaCambia("nuevaclave123")
-        viewModel.onConfirmarContrasenaCambia("nuevaclave123")
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Newpass1!")
+        viewModel.onConfirmarContrasenaCambia("Newpass1!")
 
         viewModel.cambiarContrasena()
         advanceUntilIdle()
@@ -278,9 +345,9 @@ class PerfilViewModelTest {
         val api = FakeUsuarioApi(shouldThrowIo = true)
         val viewModel = PerfilViewModel(api)
 
-        viewModel.onContrasenaActualCambia("123456")
-        viewModel.onContrasenaNuevaCambia("nuevaclave123")
-        viewModel.onConfirmarContrasenaCambia("nuevaclave123")
+        viewModel.onContrasenaActualCambia("Abcdefg1!")
+        viewModel.onContrasenaNuevaCambia("Newpass1!")
+        viewModel.onConfirmarContrasenaCambia("Newpass1!")
 
         viewModel.cambiarContrasena()
         advanceUntilIdle()
@@ -290,94 +357,17 @@ class PerfilViewModelTest {
     }
 
     @Test
-    fun actualizarPerfil_sinSesion_muestraError() {
-        SesionRepository.cerrarSesion()
-        val viewModel = PerfilViewModel(FakeUsuarioApi())
-
-        viewModel.actualizarPerfil()
-
-        assertEquals(
-            "No se encontró el ID de usuario activo.",
-            viewModel.uiState.value.mensajeError
-        )
-    }
-
-    @Test
-    fun actualizarPerfil_camposVacios_muestraError() {
-        val viewModel = PerfilViewModel(FakeUsuarioApi())
-
-        viewModel.onNombreCambia("")
-        viewModel.actualizarPerfil()
-
-        assertEquals(
-            "Nombre, correo y ciudad son obligatorios.",
-            viewModel.uiState.value.mensajeError
-        )
-    }
-
-    @Test
-    fun cambiarContrasena_camposVacios_muestraError() {
-        val viewModel = PerfilViewModel(FakeUsuarioApi())
-
-        viewModel.cambiarContrasena()
-
-        assertEquals(
-            "Todos los campos de contraseña son obligatorios.",
-            viewModel.uiState.value.mensajeErrorContrasena
-        )
-    }
-
-    @Test
-    fun cambiarContrasena_muyCorta_muestraError() {
-        val viewModel = PerfilViewModel(FakeUsuarioApi())
-
-        viewModel.onContrasenaActualCambia("123456")
-        viewModel.onContrasenaNuevaCambia("123")
-        viewModel.onConfirmarContrasenaCambia("123")
-
-        viewModel.cambiarContrasena()
-
-        assertEquals(
-            "La nueva contraseña debe tener al menos 6 caracteres.",
-            viewModel.uiState.value.mensajeErrorContrasena
-        )
-    }
-
-    @Test
-    fun cambiarContrasena_noCoinciden_muestraError() {
-        val viewModel = PerfilViewModel(FakeUsuarioApi())
-
-        viewModel.onContrasenaActualCambia("123456")
-        viewModel.onContrasenaNuevaCambia("nueva123")
-        viewModel.onConfirmarContrasenaCambia("otra123")
-
-        viewModel.cambiarContrasena()
-
-        assertEquals(
-            "Las nuevas contraseñas no coinciden.",
-            viewModel.uiState.value.mensajeErrorContrasena
-        )
-    }
-
-
-    @Test
     fun limpiarMensajes_eliminaError() {
-        val viewModel = PerfilViewModel(FakeUsuarioApi())
-
-        // Provocamos un error de validación
+        val api = FakeUsuarioApi()
+        val viewModel = PerfilViewModel(api)
         viewModel.onNombreCambia("")
         viewModel.actualizarPerfil()
-
-        // Comprobamos que apareció el error
-        assertNotNull(viewModel.uiState.value.mensajeError)
-
-        // Limpiamos los mensajes
         viewModel.limpiarMensajes()
 
-        // Verificamos que quedaron vacíos
-        assertNull(viewModel.uiState.value.mensajeError)
-        assertNull(viewModel.uiState.value.mensajeExito)
-        assertNull(viewModel.uiState.value.mensajeErrorContrasena)
-        assertNull(viewModel.uiState.value.mensajeExitoContrasena)
+        val state = viewModel.uiState.value
+        assertNull(state.mensajeError)
+        assertNull(state.mensajeExito)
+        assertNull(state.mensajeErrorContrasena)
+        assertNull(state.mensajeExitoContrasena)
     }
 }

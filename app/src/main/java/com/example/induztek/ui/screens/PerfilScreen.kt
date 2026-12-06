@@ -193,7 +193,15 @@ fun PerfilScreen(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Mín. 8 caracteres, al menos una mayúscula, una minúscula, un número y un carácter especial.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             CampoContrasena(
                 value = uiState.contrasenaActual,
@@ -211,7 +219,7 @@ fun PerfilScreen(
                 onValueChange = {
                     viewModel.onContrasenaNuevaCambia(it)
                 },
-                label = "Nueva contraseña (mín. 6 caracteres)",
+                label = "Nueva contraseña",
                 modifier = Modifier.fillMaxWidth(),
             )
 

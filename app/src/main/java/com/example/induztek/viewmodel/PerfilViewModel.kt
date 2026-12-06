@@ -3,6 +3,7 @@ package com.example.induztek.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.induztek.data.repository.SesionRepository
+import com.example.induztek.domain.validation.ValidadorContrasena
 import com.example.induztek.model.PerfilUiState
 import com.example.induztek.network.CambiarContrasenaDto
 import com.example.induztek.network.RetrofitClient
@@ -106,7 +107,7 @@ class PerfilViewModel(
                     cargo = actualizadoDto.ciudad,
                 )
                 SesionRepository.establecerUsuario(usuarioActualizado)
-                SesionManager.actualizarCorreo(usuarioActualizado.correo)
+                SesionManager.guardarCredenciales(usuarioActualizado.correo, currentState.contrasenaActual)
 
                 _uiState.update {
                     it.copy(
@@ -155,8 +156,9 @@ class PerfilViewModel(
             return
         }
 
-        if (nueva.length < 6) {
-            _uiState.update { it.copy(mensajeErrorContrasena = "La nueva contraseña debe tener al menos 6 caracteres.") }
+        val errorContrasena = ValidadorContrasena.validar(nueva)
+        if (errorContrasena != null) {
+            _uiState.update { it.copy(mensajeErrorContrasena = errorContrasena) }
             return
         }
 
