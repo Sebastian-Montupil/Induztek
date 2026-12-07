@@ -1,10 +1,15 @@
 package com.example.induztek.data.remote.terreno
 
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface EquiposApi {
 
@@ -23,6 +28,20 @@ interface EquiposApi {
     suspend fun registrarEquipo(
         @Body request: RegistrarEquipoRequest
     ): EquipoResponse
+
+    @Multipart
+    @POST("api/equipos/{id}/fotos/{origen}")
+    suspend fun subirFoto(
+        @Path("id") id: Long,
+        @Path("origen") origen: String,
+        @Part archivo: MultipartBody.Part
+    ): EquipoResponse
+
+    @Streaming
+    @GET("api/equipos/fotos/{nombre}")
+    suspend fun descargarFoto(
+        @Path("nombre") nombre: String
+    ): ResponseBody
 }
 
 interface InstrumentosApi {

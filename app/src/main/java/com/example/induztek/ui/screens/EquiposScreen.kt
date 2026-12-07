@@ -1,4 +1,3 @@
-
 package com.example.induztek.ui.screens
 
 import android.graphics.Bitmap
@@ -7,49 +6,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,8 +24,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.induztek.data.local.EquipoFotoStorage
 import com.example.induztek.model.CatalogoClientes
+import com.example.induztek.ui.viewmodel.EquipoFotoViewModel
+import com.example.induztek.ui.viewmodel.EquipoFotoViewModelFactory
 import com.example.induztek.viewmodel.EquipoViewModel
 import com.example.induztek.viewmodel.EquipoViewModelFactory
 import kotlinx.coroutines.launch
@@ -72,255 +38,163 @@ fun EquiposScreen(
     onBackClick: () -> Unit = {},
     onAgregarEquipo: () -> Unit = {},
 ) {
-    var selectedTabIndex by rememberSaveable {
-        mutableIntStateOf(0)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val equipoViewModel: EquipoViewModel = viewModel(
+        factory = EquipoViewModelFactory(context)
+    )
+
+    val fotoViewModel: EquipoFotoViewModel = viewModel(
+        factory = EquipoFotoViewModelFactory(context)
+    )
+
+    val uiState by equipoViewModel.uiState.collectAsStateWithLifecycle()
+    val fotoState by fotoViewModel.uiState.collectAsStateWithLifecycle()
+
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var expandedCliente by remember { mutableStateOf(false) }
+    var expandedInstalacion by remember { mutableStateOf(false) }
+    var equipoExpandidoId by rememberSaveable {
+        mutableStateOf<Long?>(null)
+    }
+    var equipoCamaraId by rememberSaveable {
+        mutableStateOf<Long?>(null)
+    }
+    var equipoGaleriaId by rememberSaveable {
+        mutableStateOf<Long?>(null)
+    }
+
+    val selectorAbierto =
+        equipoCamaraId != null || equipoGaleriaId != null
+
+    val procesandoFoto = fotoState.subiendo || selectorAbierto
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        val idObjetivo = equipoCamaraId
+        equipoCamaraId = null
+
+        if (bitmap != null && idObjetivo != null) {
+            fotoViewModel.guardarFotoCamara(idObjetivo, bitmap)
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val idObjetivo = equipoGaleriaId
+        equipoGaleriaId = null
+
+        if (uri != null && idObjetivo != null) {
+            fotoViewModel.guardarFotoGaleria(idObjetivo, uri)
+        }
+    }
+
+    LaunchedEffect(equipoExpandidoId) {
+        fotoViewModel.seleccionarEquipo(equipoExpandidoId)
+    }
+
+    LaunchedEffect(uiState.mensajeError) {
+        val mensaje = uiState.mensajeError
+        if (mensaje != null) {
+            equipoViewModel.limpiarMensajes()
+            snackbarHostState.showSnackbar(mensaje)
+        }
+    }
+
+    LaunchedEffect(fotoState.mensaje) {
+        val mensaje = fotoState.mensaje
+        if (mensaje != null) {
+            fotoViewModel.limpiarMensaje()
+            scope.launch {
+                snackbarHostState.showSnackbar(mensaje)
+            }
+        }
     }
 
     if (selectedTabIndex == 1) {
-        InstrumentosContenido(
-            modifier = modifier,
-        ) {
+        InstrumentosContenido(modifier = modifier) {
             selectedTabIndex = 0
         }
         return
     }
 
-    val snackbarHostState = remember {
-        SnackbarHostState()
-    }
-
-    val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
-
-    val equipoViewModel: EquipoViewModel = viewModel(
-        factory = EquipoViewModelFactory(context),
-    )
-
-    val uiState by equipoViewModel.uiState.collectAsStateWithLifecycle()
-
-    var expandedCliente by remember {
-        mutableStateOf(false)
-    }
-
-    var expandedInstalacion by remember {
-        mutableStateOf(false)
-    }
-
-    val fotoStorage = remember {
-        EquipoFotoStorage(context)
-    }
-
-    var equipoExpandidoId by rememberSaveable {
-        mutableStateOf<Long?>(null)
-    }
-
-    var equipoCapturaId by rememberSaveable {
-        mutableStateOf<Long?>(null)
-    }
-
-    var procesandoFoto by remember {
-        mutableStateOf(false)
-    }
-
-    var fotoCamaraActual by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var fotoGaleriaActual by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview(),
-    ) { bitmap ->
-        val idObjetivo = equipoCapturaId
-
-        if (
-            bitmap != null &&
-            idObjetivo != null &&
-            idObjetivo > 0L
-        ) {
-            procesandoFoto = true
-
-            coroutineScope.launch {
-                try {
-                    fotoStorage.guardarFotoCamara(
-                        idObjetivo,
-                        bitmap
-                    )
-
-                    fotoCamaraActual =
-                        fotoStorage.cargarFotoCamara(idObjetivo)
-
-                    snackbarHostState.showSnackbar(
-                        "Fotografía de cámara guardada exitosamente."
-                    )
-                } catch (e: Exception) {
-                    snackbarHostState.showSnackbar(
-                        "Error al guardar la foto de cámara: " +
-                                (e.localizedMessage ?: "Desconocido")
-                    )
-                } finally {
-                    procesandoFoto = false
-                }
-            }
-        }
-    }
-
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        val idObjetivo = equipoCapturaId
-
-        if (
-            uri != null &&
-            idObjetivo != null &&
-            idObjetivo > 0L
-        ) {
-            procesandoFoto = true
-
-            coroutineScope.launch {
-                try {
-                    fotoStorage.guardarFotoGaleria(
-                        idObjetivo,
-                        uri
-                    )
-
-                    fotoGaleriaActual =
-                        fotoStorage.cargarFotoGaleria(idObjetivo)
-
-                    snackbarHostState.showSnackbar(
-                        "Fotografía de galería guardada exitosamente."
-                    )
-                } catch (e: Exception) {
-                    snackbarHostState.showSnackbar(
-                        "Error al guardar la foto de galería: " +
-                                (e.localizedMessage ?: "Desconocido")
-                    )
-                } finally {
-                    procesandoFoto = false
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(equipoExpandidoId) {
-        val id = equipoExpandidoId
-
-        if (id != null && id > 0L) {
-            fotoCamaraActual =
-                fotoStorage.cargarFotoCamara(id)
-
-            fotoGaleriaActual =
-                fotoStorage.cargarFotoGaleria(id)
-        } else {
-            fotoCamaraActual = null
-            fotoGaleriaActual = null
-        }
-    }
-
-    val tabs = listOf(
-        "Equipos",
-        "Instrumentos"
-    )
-
-    LaunchedEffect(uiState.mensajeError) {
-        val error = uiState.mensajeError
-
-        if (error != null) {
-            snackbarHostState.showSnackbar(error)
-            equipoViewModel.limpiarMensajes()
-        }
-    }
-
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = {
-            SnackbarHost(snackbarHostState)
-        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = {
-                    Text("Equipos e instrumentos")
-                },
+                title = { Text("Equipos e instrumentos") },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(
+                        onClick = onBackClick,
+                        enabled = !procesandoFoto
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
+                            contentDescription = "Volver"
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor =
-                        MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor =
-                        MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             )
-        },
+        }
     ) { innerPadding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
+                .padding(16.dp)
         ) {
-
             Text(
                 text = "Módulo de gestión de equipos e instrumentos de medición utilizados en terreno.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
+            Spacer(Modifier.height(16.dp))
             ClimaPanel()
+            Spacer(Modifier.height(16.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            PrimaryTabRow(
-                selectedTabIndex = selectedTabIndex
-            ) {
-                tabs.forEachIndexed { index, title ->
+            PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
+                listOf("Equipos", "Instrumentos").forEachIndexed { index, title ->
                     Tab(
                         selected = selectedTabIndex == index,
-                        onClick = {
-                            selectedTabIndex = index
-                        },
-                        text = {
-                            Text(title)
-                        },
+                        enabled = !procesandoFoto,
+                        onClick = { selectedTabIndex = index },
+                        text = { Text(title) }
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
 
-            val clienteSeleccionado =
-                CatalogoClientes.clientes.find {
-                    it.id == uiState.clienteSeleccionadoId
-                }
+            val clienteSeleccionado = CatalogoClientes.clientes.find {
+                it.id == uiState.clienteSeleccionadoId
+            }
 
             ExposedDropdownMenuBox(
                 expanded = expandedCliente,
                 onExpandedChange = {
-                    expandedCliente = !expandedCliente
+                    if (!procesandoFoto) {
+                        expandedCliente = !expandedCliente
+                    }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
             ) {
-
                 OutlinedTextField(
                     value = clienteSeleccionado?.nombre ?: "",
                     onValueChange = {},
                     readOnly = true,
-                    label = {
-                        Text("Cliente")
-                    },
-                    placeholder = {
-                        Text("Seleccione un cliente")
-                    },
+                    enabled = !procesandoFoto,
+                    label = { Text("Cliente") },
+                    placeholder = { Text("Seleccione un cliente") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(
                             expanded = expandedCliente
@@ -329,34 +203,30 @@ fun EquiposScreen(
                     modifier = Modifier
                         .menuAnchor(
                             type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                            enabled = true,
+                            enabled = !procesandoFoto
                         )
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
                 )
 
                 ExposedDropdownMenu(
                     expanded = expandedCliente,
-                    onDismissRequest = {
-                        expandedCliente = false
-                    },
+                    onDismissRequest = { expandedCliente = false }
                 ) {
                     CatalogoClientes.clientes.forEach { cliente ->
                         DropdownMenuItem(
-                            text = {
-                                Text(cliente.nombre)
-                            },
+                            text = { Text(cliente.nombre) },
                             onClick = {
-                                equipoViewModel.onClienteSeleccionado(
-                                    cliente.id
-                                )
+                                equipoExpandidoId = null
+                                equipoViewModel.onClienteSeleccionado(cliente.id)
                                 expandedCliente = false
-                            },
+                                expandedInstalacion = false
+                            }
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
             val instalacionesDisponibles =
                 CatalogoClientes.getInstalacionesPorCliente(
@@ -365,35 +235,29 @@ fun EquiposScreen(
 
             val instalacionHabilitada =
                 uiState.clienteSeleccionadoId != null &&
-                        instalacionesDisponibles.isNotEmpty()
+                        instalacionesDisponibles.isNotEmpty() &&
+                        !procesandoFoto
 
-            val instalacionSeleccionada =
-                instalacionesDisponibles.find {
-                    it.id == uiState.instalacionSeleccionadaId
-                }
+            val instalacionSeleccionada = instalacionesDisponibles.find {
+                it.id == uiState.instalacionSeleccionadaId
+            }
 
             ExposedDropdownMenuBox(
-                expanded = expandedInstalacion &&
-                        instalacionHabilitada,
+                expanded = expandedInstalacion && instalacionHabilitada,
                 onExpandedChange = {
                     if (instalacionHabilitada) {
                         expandedInstalacion = !expandedInstalacion
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
             ) {
-
                 OutlinedTextField(
                     value = instalacionSeleccionada?.nombre ?: "",
                     onValueChange = {},
                     readOnly = true,
                     enabled = instalacionHabilitada,
-                    label = {
-                        Text("Instalación")
-                    },
-                    placeholder = {
-                        Text("Seleccione una instalación")
-                    },
+                    label = { Text("Instalación") },
+                    placeholder = { Text("Seleccione una instalación") },
                     trailingIcon = {
                         if (instalacionHabilitada) {
                             ExposedDropdownMenuDefaults.TrailingIcon(
@@ -404,44 +268,39 @@ fun EquiposScreen(
                     modifier = Modifier
                         .menuAnchor(
                             type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                            enabled = instalacionHabilitada,
+                            enabled = instalacionHabilitada
                         )
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
                 )
 
                 ExposedDropdownMenu(
-                    expanded = expandedInstalacion &&
-                            instalacionHabilitada,
-                    onDismissRequest = {
-                        expandedInstalacion = false
-                    },
+                    expanded = expandedInstalacion && instalacionHabilitada,
+                    onDismissRequest = { expandedInstalacion = false }
                 ) {
                     instalacionesDisponibles.forEach { instalacion ->
                         DropdownMenuItem(
-                            text = {
-                                Text(instalacion.nombre)
-                            },
+                            text = { Text(instalacion.nombre) },
                             onClick = {
+                                equipoExpandidoId = null
                                 equipoViewModel.onInstalacionSeleccionada(
                                     instalacion.id
                                 )
                                 expandedInstalacion = false
-                            },
+                            }
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Center
             ) {
-
                 if (
                     uiState.clienteSeleccionadoId == null ||
                     uiState.instalacionSeleccionadaId == null
@@ -449,172 +308,160 @@ fun EquiposScreen(
                     Text(
                         text = "Seleccione un cliente y una instalación para consultar los equipos.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
                 } else if (uiState.equipos.isEmpty()) {
                     Text(
                         text = "Todavía no hay equipos registrados en esta instalación.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(uiState.equipos) { equipo ->
-
-                            val expandido =
-                                equipoExpandidoId == equipo.id
+                        items(
+                            items = uiState.equipos,
+                            key = { it.id }
+                        ) { equipo ->
+                            val expandido = equipoExpandidoId == equipo.id
+                            val fotosDelEquipo = fotoState.equipoId == equipo.id
 
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .animateContentSize()
-                                    .clickable {
+                                    .clickable(enabled = !procesandoFoto) {
                                         equipoExpandidoId =
-                                            if (expandido) null
-                                            else equipo.id
-                                    },
+                                            if (expandido) null else equipo.id
+                                    }
                             ) {
-
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                ) {
-
+                                Column(Modifier.padding(16.dp)) {
                                     Text(
                                         text = equipo.nombre,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium
                                     )
 
-                                    Spacer(
-                                        modifier = Modifier.height(4.dp)
-                                    )
+                                    Spacer(Modifier.height(4.dp))
 
                                     Text(
                                         text = "Tipo: ${equipo.tipo} | Marca: ${equipo.marca}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium
                                     )
 
                                     Text(
                                         text = "Modelo: ${equipo.modelo.ifBlank { "N/A" }} | Serie: ${equipo.numeroSerie}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall
                                     )
 
                                     if (expandido) {
-
-                                        Spacer(
-                                            modifier = Modifier.height(12.dp)
-                                        )
+                                        Spacer(Modifier.height(12.dp))
 
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-
                                             Button(
-                                                onClick = {
-                                                    equipoCapturaId = equipo.id
-                                                    cameraLauncher.launch(null)
-                                                },
-                                                enabled = !procesandoFoto,
+                                                enabled = !procesandoFoto &&
+                                                        equipo.id > 0L,
                                                 modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    equipoCamaraId = equipo.id
+                                                    try {
+                                                        cameraLauncher.launch(null)
+                                                    } catch (e: Exception) {
+                                                        equipoCamaraId = null
+                                                        scope.launch {
+                                                            snackbarHostState.showSnackbar(
+                                                                "No se pudo abrir la cámara."
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             ) {
                                                 Text("Tomar foto")
                                             }
 
                                             OutlinedButton(
-                                                onClick = {
-                                                    equipoCapturaId = equipo.id
-                                                    galleryLauncher.launch(
-                                                        arrayOf("image/*")
-                                                    )
-                                                },
-                                                enabled = !procesandoFoto,
+                                                enabled = !procesandoFoto &&
+                                                        equipo.id > 0L,
                                                 modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    equipoGaleriaId = equipo.id
+                                                    try {
+                                                        galleryLauncher.launch(
+                                                            arrayOf("image/*")
+                                                        )
+                                                    } catch (e: Exception) {
+                                                        equipoGaleriaId = null
+                                                        scope.launch {
+                                                            snackbarHostState.showSnackbar(
+                                                                "No se pudo abrir la galería."
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             ) {
                                                 Text("Galería")
                                             }
                                         }
 
-                                        val camBitmap = fotoCamaraActual
-                                        val galBitmap = fotoGaleriaActual
+                                        if (fotoState.subiendo) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Text("Subiendo foto al servidor…")
+                                        }
 
-                                        if (
-                                            camBitmap != null ||
-                                            galBitmap != null
-                                        ) {
-
-                                            Spacer(
-                                                modifier = Modifier.height(12.dp)
+                                        if (fotosDelEquipo && fotoState.cargando) {
+                                            Spacer(Modifier.height(8.dp))
+                                            LinearProgressIndicator(
+                                                modifier = Modifier.fillMaxWidth()
                                             )
+                                            Text("Cargando fotos…")
+                                        }
+
+                                        val camara = if (fotosDelEquipo) {
+                                            fotoState.fotoCamara
+                                        } else null
+
+                                        val galeria = if (fotosDelEquipo) {
+                                            fotoState.fotoGaleria
+                                        } else null
+
+                                        if (camara != null || galeria != null) {
+                                            Spacer(Modifier.height(12.dp))
 
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-
-                                                if (camBitmap != null) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                    ) {
-
-                                                        Text(
-                                                            text = "Cámara",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                        )
-
-                                                        Spacer(
-                                                            modifier = Modifier.height(4.dp)
-                                                        )
-
-                                                        Image(
-                                                            bitmap = camBitmap.asImageBitmap(),
-                                                            contentDescription = null,
-                                                            contentScale = ContentScale.Crop,
-                                                            modifier = Modifier
-                                                                .size(100.dp)
-                                                                .clip(
-                                                                    RoundedCornerShape(8.dp)
-                                                                ),
-                                                        )
-                                                    }
+                                                if (camara != null) {
+                                                    FotoEquipoMiniatura(
+                                                        bitmap = camara,
+                                                        titulo = "Cámara",
+                                                        modifier = Modifier.weight(1f)
+                                                    )
                                                 }
 
-                                                if (galBitmap != null) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                    ) {
-
-                                                        Text(
-                                                            text = "Galería",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                        )
-
-                                                        Spacer(
-                                                            modifier = Modifier.height(4.dp)
-                                                        )
-
-                                                        Image(
-                                                            bitmap = galBitmap.asImageBitmap(),
-                                                            contentDescription = null,
-                                                            contentScale = ContentScale.Crop,
-                                                            modifier = Modifier
-                                                                .size(100.dp)
-                                                                .clip(
-                                                                    RoundedCornerShape(8.dp)
-                                                                ),
-                                                        )
-                                                    }
+                                                if (galeria != null) {
+                                                    FotoEquipoMiniatura(
+                                                        bitmap = galeria,
+                                                        titulo = "Galería",
+                                                        modifier = Modifier.weight(1f)
+                                                    )
                                                 }
                                             }
+                                        }
+
+                                        TextButton(
+                                            enabled = fotosDelEquipo &&
+                                                    !fotoState.cargando &&
+                                                    !procesandoFoto,
+                                            onClick = {
+                                                fotoViewModel.recargarFotos()
+                                            }
+                                        ) {
+                                            Text("Recargar fotos")
                                         }
                                     }
                                 }
@@ -624,14 +471,43 @@ fun EquiposScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
 
             Button(
                 onClick = onAgregarEquipo,
-                modifier = Modifier.fillMaxWidth(),
+                enabled = !procesandoFoto,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Agregar equipo")
             }
         }
+    }
+}
+
+@Composable
+private fun FotoEquipoMiniatura(
+    bitmap: Bitmap,
+    titulo: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = titulo,
+            style = MaterialTheme.typography.labelSmall
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = "Foto de equipo: $titulo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(100.dp)
+                .clip(RoundedCornerShape(8.dp))
+        )
     }
 }

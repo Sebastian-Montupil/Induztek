@@ -44,7 +44,9 @@ data class EquipoResponse(
     val modelo: String?,
     val numeroSerie: String,
     val codigoInterno: String?,
-    val observaciones: String?
+    val observaciones: String?,
+    val fotoCamaraUrl: String? = null,
+    val fotoGaleriaUrl: String? = null
 )
 
 data class RegistrarInstrumentoRequest(
